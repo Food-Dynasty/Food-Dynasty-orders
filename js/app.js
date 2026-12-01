@@ -320,6 +320,9 @@ async function showOrder(id) {
           ? '<button type="button" class="btn btn-primary" data-action="print" data-copy="customer">' + icon("receipt") + ' Customer copy</button>' +
             '<button type="button" class="btn" data-action="print" data-copy="kitchen">' + icon("printer") + ' Kitchen copy</button>'
           : '<button type="button" class="btn" data-action="print" data-copy="kitchen">' + icon("printer") + ' Print</button>') +
+        (o.status !== "cancelled"
+          ? '<button type="button" class="btn" data-action="edit">' + icon("edit") + ' Edit order</button>'
+          : "") +
         '<button type="button" class="btn" data-action="reorder">' + icon("refresh") + ' Reorder</button>' +
         '<a class="btn" href="#/customer/' + esc(c.id) + '">' + icon("user") + ' Customer</a>' +
       "</div>" +
@@ -343,6 +346,7 @@ async function showOrder(id) {
       }
       if (action === "print") printCopy(button.dataset.copy);
       if (action === "reorder") startReorder(o);
+      if (action === "edit") startEdit(o);
       if (action === "pick") await togglePicked(o, checklist, Number(button.dataset.index), button);
       if (action === "pay") await recordPayment(o, button.dataset.method);
       if (action === "set-total") await saveRegisterTotal(o, document.getElementById("register-total").value);
@@ -660,6 +664,44 @@ function startReorder(order) {
   location.hash = "#/new";
 }
 
+// Edit: load an order into the same form, then save the changes over it
+function startEdit(order) {
+  draft = emptyDraft();
+  const due = new Date(order.due_at);
+  draft.editing = { id: order.id, source: order.source, items: order.items, itemsText: order.items_text };
+  draft.customer = order.customer;
+  draft.kind = order.source === "instore" ? "instore" : order.kind;
+  draft.fulfillment = order.fulfillment;
+  draft.deliveryAddress = order.delivery_address || "";
+  draft.date = dateValue(due);
+  draft.time = timeValue(due);
+  draft.payment = order.payment_method && order.payment_method !== "Paid in store" ? order.payment_method : "";
+  draft.deposit = Number(order.deposit_paid) ? String(order.deposit_paid) : "";
+  draft.notes = order.notes || "";
+  if (order.kind === "catering") {
+    const lines = order.items || [];
+    // Keep every item still on the menu; anything else is listed so staff can re-add it by hand
+    const missing = lines.filter(function (line) { return !MENU_ITEMS[line.id]; });
+    draft.lines = lines.filter(function (line) { return MENU_ITEMS[line.id]; }).map(function (line) {
+      const copy = { id: line.id, size: line.size || 0, qty: line.qty, note: line.note || "" };
+      if (line.choices) copy.choices = line.choices.slice();
+      return copy;
+    });
+    if (missing.length) {
+      alert("These items are no longer on the menu and were left out:\n\n" +
+        missing.map(function (line) { return "• " + (line.label || line.name); }).join("\n") +
+        "\n\nAdd a replacement, or note them, before saving.");
+    }
+  } else if (order.source === "instore") {
+    draft.bags = String(parseInt(order.items_text, 10) || "");
+  } else {
+    draft.itemsText = order.items_text || "";
+    draft.registerTotal = Number(order.subtotal) ? String(order.subtotal) : "";
+  }
+  if (location.hash === "#/new") showNewOrder();   // already on the form: redraw it
+  else location.hash = "#/new";
+}
+
 function draftTotals() {
   if (draft.kind === "catering") {
     const subtotal = roundCents(draft.lines.reduce(function (sum, line) { return sum + cateringUnitPrice(line) * line.qty; }, 0));
@@ -679,8 +721,11 @@ function showNewOrder() {
   const c = draft.customer;
 
   view.innerHTML =
-    '<div class="screen-head"><h1>New order</h1>' +
-      '<button type="button" class="link-btn" data-action="clear">Start over</button></div>' +
+    (draft.editing
+      ? '<div class="screen-head"><h1>Edit order #' + draft.editing.id + "</h1>" +
+          '<button type="button" class="link-btn" data-action="cancel-edit">Cancel</button></div>'
+      : '<div class="screen-head"><h1>New order</h1>' +
+          '<button type="button" class="link-btn" data-action="clear">Start over</button></div>') +
 
     // STEP 1: CUSTOMER
     '<section class="panel"><h2><span class="step">1</span> Customer</h2>' +
@@ -838,7 +883,7 @@ function detailsHTML() {
 
       '<div class="totals" id="totals"' + (isInstore ? " hidden" : "") + ">" + totalsHTML(t) + "</div>" +
       '<p class="error" id="order-error" role="alert" hidden></p>' +
-      '<button class="btn btn-primary btn-block" type="submit">Save order</button>' +
+      '<button class="btn btn-primary btn-block" type="submit">' + (draft.editing ? "Save changes" : "Save order") + "</button>" +
     "</form>"
   );
 }
@@ -945,6 +990,11 @@ async function handleNewOrderClick(event) {
       draft = emptyDraft();
       showNewOrder();
     }
+  }
+  if (action === "cancel-edit") {
+    const id = draft.editing.id;
+    draft = emptyDraft();
+    location.hash = "#/order/" + id;
   }
   if (action === "change-customer") {
     draft.customer = null;
@@ -1108,7 +1158,17 @@ async function saveOrder() {
     notes: draft.notes.trim() || null
   };
 
-  const saved = await Store.createOrder(order);
+  const editing = draft.editing;
+  if (editing) {
+    // Keep where the order came from (website, phone, in store) unless its type changed
+    order.source = isInstore ? "instore" : (editing.source === "instore" ? "staff" : editing.source);
+    // Same grocery list as before: keep the "in the basket" ticks
+    if (isPhoneGrocery && draft.itemsText.trim() === String(editing.itemsText || "").trim() && Array.isArray(editing.items)) {
+      order.items = editing.items;
+    }
+  }
+
+  const saved = editing ? await Store.updateOrder(editing.id, order) : await Store.createOrder(order);
 
   // First delivery for a customer with no address on file? Save it to their profile.
   if (isDelivery && !draft.customer.address) {
@@ -1116,7 +1176,7 @@ async function saveOrder() {
   }
 
   draft = emptyDraft();
-  toast("Order #" + saved.id + " saved");
+  toast("Order #" + saved.id + (editing ? " updated" : " saved"));
   location.hash = "#/order/" + saved.id;
 }
 
