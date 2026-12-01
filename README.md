@@ -12,7 +12,7 @@ A phone-friendly staff app for **Food Dynasty Supermarket** (Staten Island, NY).
 - **In-store deliveries:** a customer shops in person and we deliver the bags. Staff enter only the bags, address and time.
 - **Catering:** pick from the full menu, with pickup or delivery, tax, deposit and balance. Holiday dinners require their side and pie choices.
 - **Website orders:** a banner, a sound and a badge appear within 15 seconds when an order arrives. Every online price is checked against the real menu.
-- **Order tracking:** New → Preparing → Ready → Completed, a grocery checklist ticked off while shopping, payments, reorder in one tap, and printable kitchen and customer copies.
+- **Order tracking:** New → Preparing → Ready → Completed, a grocery checklist ticked off while shopping, payments, edit or reorder in one tap, and printable kitchen and customer copies.
 - **Website tab:** upload the weekly ad and holiday menus as a PDF or photos, choose the homepage deals, and turn the homepage holiday section on or off.
 
 ## Decisions I made (and why)
@@ -30,7 +30,7 @@ A phone-friendly staff app for **Food Dynasty Supermarket** (Staten Island, NY).
 | Data | Supabase Postgres with row-level security and RPC functions |
 | Files | Supabase Storage (flyer uploads), pdf.js for turning PDFs into images |
 | Login | Supabase Auth (email and password, sign-ups disabled) |
-| Hosting | GitHub Pages, installable as a PWA |
+| Hosting | Cloudflare Workers (static assets), installable as a PWA |
 
 ## Setup
 
