@@ -970,6 +970,31 @@ textarea {
   text-align: center;
 }
 
+/* ---------- App updates (js/update.js) ---------- */
+.app-version {
+  margin: 0;
+  padding: 4px 16px 16px;
+  text-align: center;
+  font-size: 0.75rem;
+  color: #666666;
+}
+
+.update-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #fff8d9;
+  border-bottom: 1px solid #f0d873;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.update-bar .btn {
+  flex: 0 0 auto;
+}
+
 /* ---------- Customer copy (catering): never shown on screen ---------- */
 .customer-copy {
   display: none;
