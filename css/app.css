@@ -975,36 +975,6 @@ textarea {
   display: none;
 }
 
-/* The print page (print.html, for the iPhone app): the copy is the page */
-.print-page {
-  padding: 16px;
-  background: white;
-}
-
-.print-page .customer-copy {
-  display: block;
-  max-width: 720px;
-  margin: 0 auto;
-}
-
-.print-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  max-width: 720px;
-  margin: 0 auto 20px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #e2e2e2;
-}
-
-.print-toolbar .hint {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 0.85rem;
-  color: #555555;
-}
-
 .cc-head {
   display: flex;
   align-items: center;

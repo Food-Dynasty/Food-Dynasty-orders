@@ -1,9 +1,9 @@
 /**
  * Printed copies of an order: the customer's confirmation and the kitchen copy.
- * Used by the app (js/app.js) and by the print page (print.html), which the
+ * Used by the staff app (js/app.js) and by the website's print-order.html, which the
  * iPhone home-screen app opens because iOS won't print from inside it.
  * Needs these helpers from the page: esc, money, prettyPhone, row.
- * Every value is escaped, because print.html gets the order from its link.
+ * Every value is escaped, because print-order.html gets the order from its link.
  */
 "use strict";
 

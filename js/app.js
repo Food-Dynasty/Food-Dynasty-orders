@@ -540,8 +540,10 @@ async function togglePicked(order, list, index, button) {
 }
 
 function printCopy(which, order, balance) {
-  // iPhone home-screen app: iOS ignores print() here, so open the print page
-  // in Safari's viewer, where printing works. The order rides in the link after "#".
+  // iPhone home-screen app: iOS ignores print() here, and opens pages of this app
+  // inside the app too. So open the print page on the website (a different site),
+  // which iOS shows in Safari's viewer, where printing works.
+  // The order rides in the link after "#", which never goes to a server.
   if (window.navigator.standalone === true && order) {
     const keep = ["id", "kind", "source", "fulfillment", "due_at", "created_at", "delivery_address", "items", "items_text",
                   "subtotal", "delivery_fee", "tax", "tax_exempt", "total", "deposit_paid", "payment_method", "notes"];
@@ -549,7 +551,14 @@ function printCopy(which, order, balance) {
     keep.forEach(function (key) { slim[key] = order[key]; });
     slim.customer = { name: (order.customer || {}).name, phone: (order.customer || {}).phone };
     const payload = { copy: which === "customer" ? "customer" : "kitchen", order: slim, balance: balance };
-    window.open("print.html#" + encodeURIComponent(JSON.stringify(payload)), "_blank");
+    const link = document.createElement("a");
+    link.href = PRINT_PAGE_URL + "#" + encodeURIComponent(JSON.stringify(payload));
+    link.target = "_blank";
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    toast("Opening the print view…");
     return;
   }
   document.body.dataset.print = which || "kitchen";
