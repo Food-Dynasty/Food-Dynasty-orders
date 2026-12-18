@@ -345,7 +345,7 @@ async function showOrder(id) {
         if (o.source === "online") checkOnlineOrders();   // update the "new online" count
         route();
       }
-      if (action === "print") printCopy(button.dataset.copy, o, balance);
+      if (action === "print") await printCopy(button.dataset.copy, o, balance);
       if (action === "reorder") startReorder(o);
       if (action === "edit") startEdit(o);
       if (action === "pick") await togglePicked(o, checklist, Number(button.dataset.index), button);
@@ -539,26 +539,16 @@ async function togglePicked(order, list, index, button) {
   }
 }
 
-function printCopy(which, order, balance) {
-  // iPhone home-screen app: iOS ignores print() here, and opens pages of this app
-  // inside the app too. So open the print page on the website (a different site),
-  // which iOS shows in Safari's viewer, where printing works.
-  // The order rides in the link after "#", which never goes to a server.
+async function printCopy(which, order, balance) {
+  // iPhone home-screen app: iOS won't print web pages here, so share a PDF instead
   if (window.navigator.standalone === true && order) {
-    const keep = ["id", "kind", "source", "fulfillment", "due_at", "created_at", "delivery_address", "items", "items_text",
-                  "subtotal", "delivery_fee", "tax", "tax_exempt", "total", "deposit_paid", "payment_method", "notes"];
-    const slim = {};
-    keep.forEach(function (key) { slim[key] = order[key]; });
-    slim.customer = { name: (order.customer || {}).name, phone: (order.customer || {}).phone };
-    const payload = { copy: which === "customer" ? "customer" : "kitchen", order: slim, balance: balance };
-    const link = document.createElement("a");
-    link.href = PRINT_PAGE_URL + "#" + encodeURIComponent(JSON.stringify(payload));
-    link.target = "_blank";
-    link.rel = "noopener";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    toast("Opening the print view…");
+    if (!PdfCopy.ready()) {
+      toast("Getting the PDF ready…");
+      await PdfCopy.prepare();
+      toast("Ready. Tap the button again.");   // iOS needs a fresh tap to open the Share menu
+      return;
+    }
+    await PdfCopy.share(which, order, balance);
     return;
   }
   document.body.dataset.print = which || "kitchen";
