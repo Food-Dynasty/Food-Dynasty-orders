@@ -273,6 +273,34 @@ textarea {
   color: var(--text);
 }
 
+/* A checkbox with its label beside it (Tax exempt), easy to tap */
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #d6d6d6;
+  border-radius: 8px;
+  background: #fafafa;
+  cursor: pointer;
+}
+
+.check-row input {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 1px 0 0;
+  padding: 0;
+  accent-color: #111111;
+}
+
+.check-row small {
+  display: block;
+  font-weight: 400;
+  color: #555555;
+}
+
 textarea {
   resize: vertical;
 }
@@ -945,6 +973,36 @@ textarea {
 /* ---------- Customer copy (catering): never shown on screen ---------- */
 .customer-copy {
   display: none;
+}
+
+/* The print page (print.html, for the iPhone app): the copy is the page */
+.print-page {
+  padding: 16px;
+  background: white;
+}
+
+.print-page .customer-copy {
+  display: block;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.print-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  max-width: 720px;
+  margin: 0 auto 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e2e2e2;
+}
+
+.print-toolbar .hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+  color: #555555;
 }
 
 .cc-head {

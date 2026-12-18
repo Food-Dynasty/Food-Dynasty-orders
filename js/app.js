@@ -108,6 +108,7 @@ function badges(order) {
          (order.source === "instore" ? '<span class="badge badge-instore">' + icon("bag") + " In-store</span>" : "") +
          '<span class="badge badge-' + order.kind + '">' + (order.kind === "catering" ? "Catering" : "Grocery") + "</span>" +
          '<span class="badge">' + (order.fulfillment === "delivery" ? "Delivery" : "Pickup") + "</span>" +
+         (order.tax_exempt ? '<span class="badge">Tax exempt</span>' : "") +
          '<span class="status status-' + order.status + '">' + STATUS_LABEL[order.status] + "</span>" +
          (order.status !== "cancelled" && amountOwed(order) > 0 ? '<span class="badge badge-unpaid">Unpaid</span>' : "");
 }
@@ -289,7 +290,7 @@ async function showOrder(id) {
       '<div class="panel totals">' +
         (o.kind === "catering" ? row("Subtotal", money(o.subtotal)) : "") +
         (Number(o.delivery_fee) ? row("Delivery fee", money(o.delivery_fee)) : "") +
-        (o.kind === "catering" ? row("Tax", money(o.tax)) : "") +
+        (o.kind === "catering" ? row(o.tax_exempt ? "Tax (exempt)" : "Tax", money(o.tax)) : "") +
         row(o.kind === "catering" ? "Total" : "Register total",
             (o.kind === "grocery" && !(Number(o.total) > 0)) ? "Not entered yet" : money(o.total), "grand") +
         (Number(o.deposit_paid)
@@ -344,7 +345,7 @@ async function showOrder(id) {
         if (o.source === "online") checkOnlineOrders();   // update the "new online" count
         route();
       }
-      if (action === "print") printCopy(button.dataset.copy);
+      if (action === "print") printCopy(button.dataset.copy, o, balance);
       if (action === "reorder") startReorder(o);
       if (action === "edit") startEdit(o);
       if (action === "pick") await togglePicked(o, checklist, Number(button.dataset.index), button);
@@ -538,7 +539,19 @@ async function togglePicked(order, list, index, button) {
   }
 }
 
-function printCopy(which) {
+function printCopy(which, order, balance) {
+  // iPhone home-screen app: iOS ignores print() here, so open the print page
+  // in Safari's viewer, where printing works. The order rides in the link after "#".
+  if (window.navigator.standalone === true && order) {
+    const keep = ["id", "kind", "source", "fulfillment", "due_at", "created_at", "delivery_address", "items", "items_text",
+                  "subtotal", "delivery_fee", "tax", "tax_exempt", "total", "deposit_paid", "payment_method", "notes"];
+    const slim = {};
+    keep.forEach(function (key) { slim[key] = order[key]; });
+    slim.customer = { name: (order.customer || {}).name, phone: (order.customer || {}).phone };
+    const payload = { copy: which === "customer" ? "customer" : "kitchen", order: slim, balance: balance };
+    window.open("print.html#" + encodeURIComponent(JSON.stringify(payload)), "_blank");
+    return;
+  }
   document.body.dataset.print = which || "kitchen";
   window.addEventListener("afterprint", function cleanup() {
     delete document.body.dataset.print;
@@ -547,66 +560,6 @@ function printCopy(which) {
   window.print();
 }
 
-function customerCopyHTML(o, balance) {
-  const c = o.customer || {};
-  const isDelivery = o.fulfillment === "delivery";
-  const ordered = new Date(o.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  const due = new Date(o.due_at).toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
-
-  return (
-    '<section class="customer-copy" aria-hidden="true">' +
-      '<header class="cc-head">' +
-        '<img src="images/logo.png" alt="Food Dynasty" class="cc-logo">' +
-        '<div class="cc-store">' +
-          "<strong>Food Dynasty Supermarket</strong><br>" +
-          "1071 Bay St, Staten Island, NY 10305<br>" +
-          "(718) 816-1100 · fooddynastymarket.com" +
-        "</div>" +
-      "</header>" +
-
-      '<h1 class="cc-title">Catering Order Confirmation</h1>' +
-      '<p class="cc-meta">Order #' + o.id + " · Placed " + esc(ordered) + "</p>" +
-
-      '<div class="cc-two">' +
-        "<div><h3>Customer</h3><p>" + esc(c.name) + "<br>" + esc(prettyPhone(c.phone)) + "</p></div>" +
-        "<div><h3>" + (isDelivery ? "Delivery" : "Pickup") + "</h3><p>" + esc(due) +
-          (isDelivery ? "<br>" + esc(o.delivery_address) : "<br>At the store, 1071 Bay St") + "</p></div>" +
-      "</div>" +
-
-      '<table class="cc-items">' +
-        "<thead><tr><th>Item</th><th>Amount</th></tr></thead><tbody>" +
-        (o.items || []).map(function (line) {
-          return "<tr><td>" + esc(line.label || line.name) +
-            (line.choices_text ? "<br><small>" + esc(line.choices_text) + "</small>" : "") +
-            (line.note ? "<br><small>" + esc(line.note) + "</small>" : "") +
-                 "</td><td>" + money(line.line_total) + "</td></tr>";
-        }).join("") +
-        "</tbody></table>" +
-
-      '<div class="cc-totals">' +
-        row("Subtotal", money(o.subtotal)) +
-        (Number(o.delivery_fee) ? row("Delivery fee", money(o.delivery_fee)) : "") +
-        row("NYC sales tax", money(o.tax)) +
-        row("Total", money(o.total), "grand") +
-        row("Deposit paid", money(o.deposit_paid)) +
-        row("Balance due " + (isDelivery ? "on delivery" : "at pickup"), money(balance), "grand") +
-      "</div>" +
-
-      (o.notes ? '<p class="cc-notes"><strong>Notes:</strong> ' + esc(o.notes) + "</p>" : "") +
-
-      '<div class="cc-policy">' +
-        "<strong>Good to know</strong>" +
-        "<ul>" +
-          "<li>Changes or cancellations must be made at least 3 days before " + (isDelivery ? "delivery" : "pickup") + ".</li>" +
-          "<li>Cancelled credit card orders have a 10% cancellation fee.</li>" +
-          "<li>Hot trays come fully cooked: heat at 350°F for about 30 minutes (2 hours in chafing racks).</li>" +
-          "<li>Rack and board deposits are refunded when returned within 1 week.</li>" +
-        "</ul>" +
-      "</div>" +
-      '<p class="cc-thanks">Thank you for choosing Food Dynasty!</p>' +
-    "</section>"
-  );
-}
 
 /* ============ 6. SCREEN: NEW ORDER ============ */
 
@@ -635,6 +588,7 @@ function emptyDraft() {
     time: timeValue(soon),
     payment: "",
     deposit: "",
+    taxExempt: false,      // catering: the customer gave a tax exemption form
     notes: ""
   };
 }
@@ -646,6 +600,7 @@ function startReorder(order) {
   draft.kind = order.source === "instore" ? "instore" : order.kind;
   draft.fulfillment = order.fulfillment;
   draft.deliveryAddress = order.delivery_address || fullAddress(order.customer);
+  draft.taxExempt = Boolean(order.tax_exempt);   // same organization, same exemption form
   draft.notes = order.notes || "";
   if (order.kind === "catering") {
     draft.lines = (order.items || [])
@@ -677,6 +632,7 @@ function startEdit(order) {
   draft.time = timeValue(due);
   draft.payment = order.payment_method && order.payment_method !== "Paid in store" ? order.payment_method : "";
   draft.deposit = Number(order.deposit_paid) ? String(order.deposit_paid) : "";
+  draft.taxExempt = Boolean(order.tax_exempt);
   draft.notes = order.notes || "";
   if (order.kind === "catering") {
     const lines = order.items || [];
@@ -706,7 +662,7 @@ function draftTotals() {
   if (draft.kind === "catering") {
     const subtotal = roundCents(draft.lines.reduce(function (sum, line) { return sum + cateringUnitPrice(line) * line.qty; }, 0));
     const fee = (draft.fulfillment === "delivery" && draft.lines.length) ? CATERING_DELIVERY_FEE : 0;
-    const tax = roundCents((subtotal + fee) * TAX_RATE);
+    const tax = draft.taxExempt ? 0 : roundCents((subtotal + fee) * TAX_RATE);
     return { subtotal: subtotal, fee: fee, tax: tax, total: roundCents(subtotal + fee + tax) };
   }
   // In-store delivery: rung up and paid at the register, nothing to total here
@@ -879,6 +835,11 @@ function detailsHTML() {
             : "<span></span>") +
         "</div>") +
 
+      (isCatering
+        ? '<label class="check-row"><input type="checkbox" name="taxExempt"' + (draft.taxExempt ? " checked" : "") + "> " +
+            "<span>Tax exempt <small>(customer gave a tax exemption form; keep a copy)</small></span></label>"
+        : "") +
+
       '<label>Notes<textarea name="notes" rows="2" placeholder="Ring bell twice, leave with doorman…">' + esc(draft.notes) + "</textarea></label>" +
 
       '<div class="totals" id="totals"' + (isInstore ? " hidden" : "") + ">" + totalsHTML(t) + "</div>" +
@@ -894,7 +855,9 @@ function totalsHTML(t) {
   return (
     (isCatering ? row("Subtotal", money(t.subtotal)) : "") +
     (t.fee ? row("Delivery fee", money(t.fee)) : "") +
-    (isCatering ? row("Tax (" + (TAX_RATE * 100).toFixed(3).replace(/\.?0+$/, "") + "%)", money(t.tax)) : "") +
+    (isCatering
+      ? row(draft.taxExempt ? "Tax (exempt)" : "Tax (" + (TAX_RATE * 100).toFixed(3).replace(/\.?0+$/, "") + "%)", money(t.tax))
+      : "") +
     row("Total", money(t.total), "grand") +
     (isCatering && t.total ? row("50% deposit", money(half)) : "")
   );
@@ -1064,8 +1027,8 @@ function handleNewOrderInput(event) {
     return;
   }
   if (el.form && el.form.id === "order-form" && el.name) {
-    draft[el.name] = el.value;
-    if (el.name === "registerTotal") document.getElementById("totals").innerHTML = totalsHTML(draftTotals());
+    draft[el.name] = el.type === "checkbox" ? el.checked : el.value;
+    if (el.name === "registerTotal" || el.name === "taxExempt") document.getElementById("totals").innerHTML = totalsHTML(draftTotals());
   }
 }
 
@@ -1151,6 +1114,7 @@ async function saveOrder() {
     subtotal: t.subtotal,
     delivery_fee: t.fee,
     tax: t.tax,
+    tax_exempt: isCatering && Boolean(draft.taxExempt),
     total: t.total,
     deposit_paid: roundCents(Number(draft.deposit) || 0),
     payment_method: isInstore ? "Paid in store" : (draft.payment || null),
