@@ -1,9 +1,7 @@
 /**
- * Printed copies of an order: the customer's confirmation and the kitchen copy.
- * Used by the staff app (js/app.js) and by the website's print-order.html, which the
- * iPhone home-screen app opens because iOS won't print from inside it.
- * Needs these helpers from the page: esc, money, prettyPhone, row.
- * Every value is escaped, because print-order.html gets the order from its link.
+ * The customer's printed confirmation for a catering order (computers and Android).
+ * iPhone home-screen apps can't print web pages, so they get a PDF: js/pdf-copy.js.
+ * Change the wording in both files. Uses esc, money, prettyPhone and row from js/app.js.
  */
 "use strict";
 
@@ -64,49 +62,6 @@ function customerCopyHTML(o, balance) {
         "</ul>" +
       "</div>" +
       '<p class="cc-thanks">Thank you for choosing Food Dynasty!</p>' +
-    "</section>"
-  );
-}
-
-// The kitchen / driver copy: what to make, for whom, when (used by print.html)
-function kitchenCopyHTML(o, balance) {
-  const c = o.customer || {};
-  const isDelivery = o.fulfillment === "delivery";
-  const isCatering = o.kind === "catering";
-  const due = new Date(o.due_at).toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
-  const lines = isCatering
-    ? (o.items || []).map(function (line) {
-        return "<tr><td>" + esc(line.label || line.name) +
-          (line.choices_text ? "<br><strong>" + esc(line.choices_text) + "</strong>" : "") +
-          (line.note ? "<br><small>Note: " + esc(line.note) + "</small>" : "") +
-          "</td><td>" + money(line.line_total) + "</td></tr>";
-      }).join("")
-    : String(o.items_text || "").split("\n").filter(function (t) { return t.trim(); }).map(function (t) {
-        return '<tr><td colspan="2">' + esc(t) + "</td></tr>";
-      }).join("");
-
-  return (
-    '<section class="customer-copy kitchen-copy">' +
-      '<h1 class="cc-title">Order #' + esc(o.id) + " · " + (isCatering ? "Catering" : "Grocery") + "</h1>" +
-      '<p class="cc-meta"><strong>' + (isDelivery ? "Deliver" : "Pickup") + ": " + esc(due) + "</strong></p>" +
-      '<div class="cc-two">' +
-        "<div><h3>Customer</h3><p>" + esc(c.name) + "<br>" + esc(prettyPhone(c.phone)) + "</p></div>" +
-        "<div><h3>" + (isDelivery ? "Deliver to" : "Pickup") + "</h3><p>" +
-          (isDelivery ? esc(o.delivery_address) : "At the store, 1071 Bay St") + "</p></div>" +
-      "</div>" +
-      '<table class="cc-items"><thead><tr><th>Items</th><th>' + (isCatering ? "Amount" : "") + "</th></tr></thead><tbody>" +
-        lines + "</tbody></table>" +
-      (isCatering
-        ? '<div class="cc-totals">' +
-            row("Subtotal", money(o.subtotal)) +
-            (Number(o.delivery_fee) ? row("Delivery fee", money(o.delivery_fee)) : "") +
-            row(o.tax_exempt ? "Tax (exempt)" : "Tax", money(o.tax)) +
-            row("Total", money(o.total), "grand") +
-            (Number(o.deposit_paid) ? row("Deposit paid", money(o.deposit_paid)) + row("Balance due", money(balance), "grand") : "") +
-          "</div>"
-        : (Number(o.total) ? '<div class="cc-totals">' + row("Register total", money(o.total), "grand") + "</div>" : "")) +
-      (o.payment_method ? '<p class="cc-notes"><strong>Payment:</strong> ' + esc(o.payment_method) + "</p>" : "") +
-      (o.notes ? '<p class="cc-notes"><strong>Notes:</strong> ' + esc(o.notes) + "</p>" : "") +
     "</section>"
   );
 }
